@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>지역경찰 수당 계산기 V19.0 </title>
+<title>지역경찰 수당 계산기 V19.1 </title>
 <style>
 :root{--blue:#002D56;--red:#E63946;--sky:#007BFF;--purple:#6f42c1;--green:#16803a;--orange:#ff9800}
 *{box-sizing:border-box}
@@ -39,7 +39,7 @@ button,input,select{font:inherit;max-width:100%}
 .day.temp{border:2px solid var(--orange)}
 .day.leave{background:#d9f7e3!important;border:1px solid #28a745}
 .day.education{background:#e8f7ec!important;border:1px solid #28a745}
-.day.expanded{grid-column:span 2;min-height:390px;overflow:visible;z-index:5;border:2px solid var(--sky)}
+.day.expanded{grid-column:1/-1;min-height:390px;overflow:visible;z-index:5;border:2px solid var(--sky)}
 .day-head{font-size:.48rem;line-height:1.15;min-height:19px;overflow:hidden;overflow-wrap:anywhere}
 .holiday-name{color:var(--red);font-size:.43rem;display:block;white-space:nowrap;overflow:hidden}
 .resource-mini{color:#E63946;font-size:.65rem;font-weight:900}
@@ -74,11 +74,12 @@ button,input,select{font:inherit;max-width:100%}
  .card{margin:5px;padding:7px}.row{font-size:.7rem}
 }
 .sb{min-width:28px;height:36px;border:1px solid #bbb;border-radius:6px;background:#eef2f7;font-weight:900}.step{display:flex;align-items:center;justify-content:space-between;gap:2px;flex:1;min-width:0;font-size:.7rem}.step .sb{height:32px}.hid{display:none!important}
+.day.expanded .step{font-size:.85rem;margin:4px 0}.day.expanded .step .sb{min-width:56px;height:40px}.day.expanded .two{flex-wrap:wrap}.day.expanded .two>*{flex:1 1 100%}
 </style>
 </head>
 <body>
 <div class="container">
- <div class="header"><h1>지역경찰 수당 계산기 V19.0</h1><div id="currentMonthLabel" style="font-weight:900;color:#d32f2f;font-size:1.05rem;margin-top:4px"></div></div>
+ <div class="header"><h1>지역경찰 수당 계산기 V19.1</h1><div id="currentMonthLabel" style="font-weight:900;color:#d32f2f;font-size:1.05rem;margin-top:4px"></div></div>
 
  <div class="settings">
   <div class="item"><label>년도 선택</label><div style="display:flex;gap:2px"><button type="button" class="sb" onclick="bumpYear(-1)">−</button><input id="y" type="number" value="2026" onchange="changeYear()" style="text-align:center;min-width:0"><button type="button" class="sb" onclick="bumpYear(1)">+</button></div></div>
@@ -334,6 +335,7 @@ function setTeam(t){
 }
 function toggleExpand(d){expandedDay=expandedDay===d?null:d;document.querySelectorAll(".day.expanded").forEach(x=>x.classList.remove("expanded"));if(expandedDay)$("box-"+expandedDay)?.classList.add("expanded")}
 function dutyChanged(d){
+ const v=["주","야"].includes($("duty-"+d).value)?"10":"0";$("c1-"+d).value=v;$("sv-c1-"+d).textContent=$("c1-"+d).selectedOptions[0].text;
  calc();
  const duty=$("duty-"+d).value;
  $("duty-"+d).style.color=duty==="주"?"#1677ff":(["휴","비"].includes(duty)?"#000000":"var(--red)");
@@ -353,7 +355,7 @@ function updateResource(d){
  calc();saveMonth(false);
 }
 function toggleTemp(d){let k=dateKey(year(),month(),d);if(tempHolidays[k])delete tempHolidays[k];else tempHolidays[k]=true;draw()}
-function bump(k,d,dir){const s=$(`${k}-${d}`),n=s.options.length;let i=s.selectedIndex+dir;i=k==="c1"?(i+n)%n:Math.max(0,Math.min(n-1,i));s.selectedIndex=i;$(`sv-${k}-${d}`).textContent=s.options[i].text;s.onchange()}
+function bump(k,d,dir){const s=$(`${k}-${d}`),n=s.options.length;let i=s.selectedIndex+dir;i=Math.max(0,Math.min(n-1,i));s.selectedIndex=i;$(`sv-${k}-${d}`).textContent=s.options[i].text;s.onchange()}
 function bumpYear(n){$("y").value=year()+n;$("y").dispatchEvent(new Event("change",{bubbles:true}))}
 document.addEventListener("click",e=>{if(expandedDay&&!e.target.closest(".day.expanded")){saveMonth();toggleExpand(expandedDay)}},true);
 const openedDay=new Date().toDateString();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&new Date().toDateString()!==openedDay){saveMonth();location.reload()}});
@@ -385,7 +387,7 @@ function draw(skipSave=false){
   let defaultDuty=P_LIST[idx];
   let saved=savedDay(data,d);
   let duty=saved.duty||defaultDuty;
-  let late=saved.late||"0",early=saved.early||"0",c1=saved.c1||"0",res=saved.res||"0",training=saved.training||"0";
+  let late=saved.late||"0",early=saved.early||"0",c1=saved.c1v||(saved.c1&&saved.c1!=="0")?saved.c1:(["주","야"].includes(duty)?"10":"0"),res=saved.res||"0",training=saved.training||"0";
   let hname=holidayName(y,m,d),temp=isTemp(y,m,d);
   let box=document.createElement("div");box.id="box-"+d;
   box.className="day"+(dow===0||hname?" sun":"")+(dow===6?" sat":"")+(temp?" temp":"")+(["연","병","특","공"].includes(duty)?" leave":"")+(duty==="교"?" education":"");
@@ -405,14 +407,14 @@ function draw(skipSave=false){
     </div>
     <label>코드1 출동건수</label>
     <select class="hid" id="c1-${d}" onchange="calc()">${Array.from({length:11},(_,i)=>[String(i),`출동건수 ${i}회`]).map(([v,t])=>`<option value="${v}" ${v===c1?"selected":""}>${t}</option>`).join("")}</select>
-    <div class="step"><button type="button" class="sb" onclick="bump('c1',${d},-1)">−</button><b id="sv-c1-${d}"></b><button type="button" class="sb" onclick="bump('c1',${d},1)">+</button></div>
+    <div class="step"><button type="button" class="sb" onclick="bump('c1',${d},-1)">−</button><b id="sv-c1-${d}"></b><button type="button" class="sb" onclick="bump('c1',${d},1)">+</button><button type="button" class="sb" onclick="bump('c1',${d},-99)">0 초기화</button></div>
     <label class="resource-label">자원근무 선택</label>
     <div class="two">
      <select id="restype-${d}" onchange="updateResource(${d})">
       ${selectOptions([["0","선택 없음"],["야자","야자"],["주자","주자"]],res==="0"?"0":res.startsWith("야자")?"야자":"주자")}
      </select>
      <select class="hid" id="reshours-${d}" onchange="updateResource(${d})">
-      ${selectOptions([["8","8시간"],["9","9시간"],["10","10시간"],["11","11시간"],["12","12시간"],["12.5","12.5시간"]],res==="0"?"12.5":res.replace(/^(야자|주자)/,""))}
+      ${selectOptions([...[4,5,6,7,8,9,10,11].map(h=>[String(h),h+"시간"]),["12.5","12.5시간"]],res==="0"?"12.5":res.replace(/^(야자|주자)/,"").replace(/^12$/,"11"))}
      </select>
      <div class="step"><button type="button" class="sb" onclick="bump('reshours',${d},-1)">−</button><b id="sv-reshours-${d}"></b><button type="button" class="sb" onclick="bump('reshours',${d},1)">+</button></div>
     </div>
@@ -447,6 +449,7 @@ function collectMonth(){
    late:get("late").value,
    early:get("early").value,
    c1:get("c1").value,
+   c1v:1,
    res:get("res").value,
    training:get("training").value
   };
@@ -478,7 +481,7 @@ function calc(){
  let pH=0,dCnt=0,nCnt=0,hCnt=0,eCnt=0;
  let vaca=0,sick=0,special=0,pub=0;
  let lateTotal=0,earlyTotal=0,c1Calendar=0;
- let rNH=0,rNcnt=0,rDHp=0,rDHpCnt=0,rDHh=0,rDHhCnt=0;
+ let rNpay=0,rNH=0,rNcnt=0,rDHp=0,rDHpCnt=0,rDHh=0,rDHhCnt=0;
  let trainingH=0,shootingH=0,workplaceH=0;
  let nightDates=[],holidayResourceDates=[],holidayPayDates=[],trainingDates=[];
  let rDHpDates=[];
@@ -547,7 +550,7 @@ function calc(){
   /* 자원근무 분류는 선택한 야자/주자 값으로 결정 */
   if(res.startsWith("야자")){
    let hours=parseFloat(res.replace("야자",""));
-   rNH+=hours;
+   rNH+=hours;rNpay+=Math.min(8,hours);
    rNcnt++;
    nightDates.push(`${m+1}/${d}(${hours}h)`);
   }else if(res.startsWith("주자")){
@@ -601,7 +604,7 @@ function calc(){
  let totalHolidayPay=floorTen(totalHolidayDays*uH);
 
  let totalNightDays=nCnt+rNcnt;
- let totalNightPay=floorTen(totalNightDays*8*uN);
+ let totalNightPay=floorTen((nCnt*8+rNpay)*uN);
  let totalMealPay=floorTen(totalNightDays*4000);
 
  let manualDispatch=Math.max(0,parseInt($("manualDispatch").value,10)||0);
@@ -662,7 +665,7 @@ function calc(){
  put("nightBase",nCnt);
  put("nightResourceCount",rNcnt+"회");
  put("nightDates",nightDates.length?`${nightDates.join(" + ")} = ${h(rNH)}h / 총 ${rNcnt}회`:"해당 없음 (0회)");
- put("nightFormula",`${totalNightDays}일 × 8h × ${fmtRate(uN)}원`);
+ put("nightFormula",`(기본 ${nCnt}회 × 8h + 자원 ${rNpay}h) × ${fmtRate(uN)}원`);
  put("nightMoney",money(totalNightPay));
 
  /* 2-④ 야간매식비 */
@@ -726,9 +729,9 @@ window.addEventListener("beforeunload",()=>saveMonth(false));
 <div id="annualInputs" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
 <p id="pgInfo" style="color:#E63946;font-weight:bold"></p>
 <div id="annualResult" style="overflow-x:auto"></div>
-<p style="color:#666">추정치입니다. 근무수당은 현재 달력 한 달치를 12개월 반복합니다. 근무연수는 최초 임용일부터 매월 1일 기준이며 군 경력·휴직·징계는 반영하지 않습니다. 승진 호봉은 1호봉 감(최저 1호봉) 원칙이며 잔여기간·예외는 인사 담당자에게 확인하세요.</p></section>
+<p style="color:#666">추정치입니다. 근무수당은 현재 달력 한 달치를 12개월 반복합니다. 근무연수를 비우면 호봉−1로 추정합니다. 승진 호봉은 1호봉 감(최저 1호봉) 원칙이며 잔여기간·예외는 인사 담당자에게 확인하세요.</p></section>
 <script>
-(()=>{const F=[['hire','최초 임용일','date',''],['step','호봉 승급월 (1일)','number',1],['grade','승급 전 호봉','number',20],['base','승급 전 본봉','number',''],['next','승급 후 본봉','number',''],['prom','승진 적용','checkbox',false],['pm','승진 예정 월','number',1],['pd','승진 예정 일','number',1],['pr','승진 후 계급','select','경감'],['pg','승진 후 호봉 (공란=자동)','number',''],['pb','승진 시 호봉의 본봉 (대우 상한에도 사용)','number',''],['pn','승진 후 승급한 본봉 (승급월이 승진월 뒤일 때)','number',''],['treat','대우공무원수당 적용','checkbox',false],['tm','대우수당 신규 적용월','number',1],['leave','연가보상일수','number',0],['pe','승진 후 초과단가 (공란=자동)','number',''],['ph','승진 후 휴일단가 (공란=자동)','number',''],['pnight','승진 후 야간단가 (공란=자동)','number','']];
+(()=>{const F=[['svc','근무연수 (비우면 호봉−1로 추정)','number',''],['step','호봉 승급월 (1일)','number',1],['grade','승급 전 호봉','number',20],['base','승급 전 본봉','number',''],['next','승급 후 본봉','number',''],['prom','승진 적용','checkbox',false],['pm','승진 예정 월','number',1],['pd','승진 예정 일','number',1],['pr','승진 후 계급','select','경감'],['pg','승진 후 호봉 (공란=자동)','number',''],['pb','승진 시 호봉의 본봉 (대우 상한에도 사용)','number',''],['pn','승진 후 승급한 본봉 (승급월이 승진월 뒤일 때)','number',''],['treat','대우공무원수당 적용','checkbox',false],['tm','대우수당 신규 적용월','number',1],['leave','연가보상일수','number',0],['pe','승진 후 초과단가 (공란=자동)','number',''],['ph','승진 후 휴일단가 (공란=자동)','number',''],['pnight','승진 후 야간단가 (공란=자동)','number','']];
 const auto={},$a=i=>document.getElementById('a_'+i),root=document.getElementById('annualInputs'),KEY='annualPoliceDraft1';let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 for(const [id,label,type,def] of F){const l=document.createElement('label');l.textContent=label;const e=document.createElement(type==='select'?'select':'input');e.id='a_'+id;if(type==='select')e.innerHTML=Object.keys(RATES).map(r=>'<option>'+r+'</option>').join('');else e.type=type;e.style.cssText=type==='checkbox'?'display:block;width:24px;height:24px':'display:block;width:100%;height:36px';if(type==='checkbox')e.checked=saved[id]??def;else e.value=saved[id]??def;l.append(e);root.append(l)}
 const n=i=>Number($a(i).value)||auto[i]||0,num=i=>Number(document.getElementById(i).value.replace(/,/g,''))||0,read=i=>Number(document.getElementById(i).textContent.replace(/[^0-9]/g,''))||0,w=x=>Math.round(x).toLocaleString('ko-KR'),sg=x=>(x>0?'+':'')+w(x),N=['본봉','근무수당','정근수당','명절휴가비','대우수당','정근가산금','연가보상비'];
@@ -739,9 +742,9 @@ if(P){const g=n('grade')+(step<=pm?1:0),pg=n('pg')||Math.max(1,g-1);info.textCon
 for(const k in auto)delete auto[k];for(const k of ['base','next','pb','pn'])$a(k).placeholder=y===2026||y===2027?'':'직접 입력';
 if(y===2026||y===2027){const TB=y===2026?PAY2026:PAY2027,at=(r,h)=>TB[r][Math.min(Math.max(h,1),TB[r].length)-1],r=document.getElementById('rank').value,g=n('grade'),pg=n('pg')||Math.max(1,g+(step<=pm?1:0)-1);
 Object.assign(auto,{base:at(r,g),next:at(r,g+1),pb:at(v.pr,pg),pn:at(v.pr,pg+1)});for(const k in auto)$a(k).placeholder=(y===2026?'자동(공식) ':'자동(예상) ')+w(auto[k])}
-if(!v.hire||!n('base')||!n('next')||((P||T)&&!n('pb'))){out.textContent='최초 임용일과 본봉(승진·대우 적용 시 승진 호봉 본봉 포함)을 입력하면 계산됩니다.';return}
+if(!n('base')||!n('next')||((P||T)&&!n('pb'))){out.textContent='본봉(승진·대우 적용 시 승진 호봉 본봉 포함)을 입력하면 계산됩니다.';return}
 const fest=Object.entries(HOLIDAYS[y]||{}).filter(([k,x])=>x==='설날'||x==='추석'||x.startsWith('추석·')).map(([k])=>k.split('-').map(Number));if(fest.length!==2){out.textContent=y+'년 명절 자료가 없습니다.';return}
-const h=new Date(v.hire+'T00:00:00'),yrs=m=>Math.max(0,y-h.getFullYear()-((m<h.getMonth()+1||(m===h.getMonth()+1&&1<h.getDate()))?1:0));
+const yrs=m=>v.svc===''?Math.max(0,n('grade')-1):n('svc');
 const rr=getRate(y,v.pr),adj=(money,key,u)=>{const o=num(u);return o?read(money)*((n(key)||rr[u==='u_extra'?'extra':u==='u_holi'?'holi':'night'])/o-1):0};
 const work=read('totalMoney'),diff=adj('extraMoney','pe','u_extra')+adj('holidayMoney','ph','u_holi')+adj('nightMoney','pnight','u_night');
 // s: 0 미승진, 1 올해 실제, 2 승진 후 12개월 기준
@@ -770,7 +773,7 @@ document.getElementById('payTable').innerHTML=h+'</table>'}
 sel.value=new Date().getFullYear()>=2027?'2027':'2026';sel.addEventListener('change',show);show()})();
 </script><details id="raiseBox" style="padding:12px;background:#fff;border:2px solid #002D56;border-radius:12px;margin:12px auto;max-width:520px;font-size:.75rem">
 <summary id="raiseTitle" style="font-weight:900;color:#002D56;font-size:.95rem"></summary>
-<p>계급은 상단 선택, 호봉·임용일·승급월·대우 적용은 '연간 급여 비교' 입력값을 씁니다. 승진은 1월 1일 바로 위 계급 기준입니다.</p>
+<p>계급은 상단 선택, 호봉·근무연수·승급월·대우 적용은 '연간 급여 비교' 입력값을 씁니다. 승진은 1월 1일 바로 위 계급 기준입니다.</p>
 <div id="raiseIn" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><div id="raiseOut" style="overflow-x:auto"></div>
 <p>세금·기여금·건강보험료 제외. 매식비·출동수당은 단가 변동이 없어 제외. 가족수당·정액급식비·직급보조비·성과상여금은 포함하지 않았습니다. 위험근무수당은 2026년 8만원, 2027년부터 9만원입니다.</p></details>
 <script>
@@ -780,10 +783,10 @@ const n=i=>Number(g('r_'+i).value)||0,RK=['순경','경장','경사','경위','�
 const table=(y,r)=>y===2026?PAY2026[r]:y===2027?PAY2027[r]:table(y-1,r).map(v=>Math.round(v*(1+n('pct')/100)));
 function render(){const y=year(),r=g('rank').value;g('raiseTitle').textContent=`📈 ${y}년 급여 인상분 참고자료 (${y-1}년 대비)`;try{localStorage.setItem(K,JSON.stringify(Object.fromEntries(F.map(f=>[f[0],g('r_'+f[0]).value]))))}catch(e){}
 const out=g('raiseOut');if(y<2027||y>2040){out.textContent='2027년 이후를 선택하면 전년 대비 비교가 나옵니다.';return}
-const hire=g('a_hire').value,gr=Number(g('a_grade').value),step=Number(g('a_step').value)||1,treat=g('a_treat').checked;if(!hire||!gr){out.textContent="'연간 급여 비교'에 최초 임용일과 호봉을 입력하세요.";return}
-const h=new Date(hire+'T00:00:00'),next=RK[RK.indexOf(r)+1];
+const sx=g('a_svc').value,gr=Number(g('a_grade').value),step=Number(g('a_step').value)||1,treat=g('a_treat').checked;if(!gr){out.textContent="'연간 급여 비교'에 호봉을 입력하세요.";return}
+const next=RK[RK.indexOf(r)+1];
 const calc=(yy,rk,pro)=>{const P=table(yy,rk),at=i=>P[Math.max(1,Math.min(i,P.length))-1],hb=m=>gr-(y-yy)+(m>=step?1:0)-(pro?1:0),base=m=>at(hb(m)),R=getRate(yy,rk);
-const z=m=>Math.max(0,yy-h.getFullYear()-((m<h.getMonth()+1||(m===h.getMonth()+1&&h.getDate()>1))?1:0));
+const z=m=>Math.max(0,(sx===''?gr-1:Number(sx))-(y-yy));
 const fixed=m=>{const q=z(m),up=RK[RK.indexOf(rk)+1];return [base(m),fl((n('ot')+n('res'))*R.extra),fl((n('night')+n('resn'))*8*R.night),fl(n('hol')*R.holi),(q>=20?100000:q>=15?80000:q>=10?60000:q>=5?50000:30000)+(q>=25?30000:q>=20?10000:0),yy>=2027?90000:80000,treat&&!pro&&up?fl(Math.max(0,Math.min(base(m)*.041,table(yy,up)[Math.max(1,hb(m)-1)-1]-base(m)))):0]};
 const year_=Array(10).fill(0);for(let m=1;m<=12;m++){fixed(m).forEach((v,i)=>year_[i]+=v);const q=z(m);if(m===1||m===7)year_[7]+=fl(base(m)*(q<2?.1:q<5?.2:q<10?.25+(q-5)*.05:.5));for(const [k,v] of Object.entries(HOLIDAYS[yy]||HOLIDAYS[2030]))if(Number(k.split('-')[0])===m&&(v==='설날'||v==='추석'||v.startsWith('추석·')))year_[8]+=fl(base(m)*.6)}
 year_[9]=fl(base(12)*.86/30*n('leave'));return {m:fixed(1),y:year_,same:at(gr-1+(step<=1?1:0))}};
@@ -792,7 +795,7 @@ const c=(a,b)=>`${w(b)}<br><small style="color:#E63946">${b-a>=0?'+':''}${w(b-a)
 const tb=(title,key,len)=>{const row=(l,a,b,d)=>`<tr><th style="${td};text-align:left">${l}</th><td style="${td}">${w(a)}</td><td style="${td}">${c(a,b)}</td>${pro?`<td style="${td}">${c(a,d)}</td>`:''}</tr>`;return `<h3>${title}</h3><table style="width:100%;border-collapse:collapse"><tr><th>항목</th><th>${y-1}년</th><th>${y}년 ${r}</th>${pro?`<th>${y}년 ${next} 승진</th>`:''}</tr>${N.slice(0,len).map((l,i)=>row(l,prev[key][i],cur[key][i],pro&&pro[key][i])).join('')}${row('<b>합계</b>',sum(prev[key]),sum(cur[key]),pro&&sum(pro[key]))}${key==='y'?row('월평균',sum(prev.y)/12,sum(cur.y)/12,pro&&sum(pro.y)/12):''}</table>`};
 const rateOnly=table(y,r),oh=Math.max(1,Math.min(gr-1+(step<=1?1:0),rateOnly.length)),up=rateOnly[oh-1]-prev.m[0];
 out.innerHTML=tb(`새해 1월 월 비교 (원)`,'m',7)+`<p>${r} 1월 본봉 증가: 봉급표 인상분 ${w(up)}원 + 호봉 상승분 ${w(cur.m[0]-rateOnly[oh-1])}원</p>`+tb('연간 비교 (원)','y',10)+(y>2027&&!n('pct')?'<p style="color:#E63946">이 해의 봉급표가 없어 본봉 인상률을 입력해야 정확합니다. 단가는 저장한 값을 씁니다.</p>':'')}
-document.addEventListener('input',()=>setTimeout(render,0));document.addEventListener('change',()=>setTimeout(render,0));window.addEventListener('load',()=>setTimeout(()=>{if(new Date().getMonth()===0)g('raiseBox').open=true;render()},0))})();
+document.addEventListener('input',()=>setTimeout(render,0));document.addEventListener('change',()=>setTimeout(render,0));window.addEventListener('load',()=>setTimeout(()=>{render()},0))})();
 </script>
 </body>
 </html>
