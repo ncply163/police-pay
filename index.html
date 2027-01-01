@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>지역경찰 수당 계산기 V19.1 </title>
+<title>지역경찰 수당 계산기 V19.2 </title>
 <style>
 :root{--blue:#002D56;--red:#E63946;--sky:#007BFF;--purple:#6f42c1;--green:#16803a;--orange:#ff9800}
 *{box-sizing:border-box}
@@ -79,7 +79,7 @@ button,input,select{font:inherit;max-width:100%}
 </head>
 <body>
 <div class="container">
- <div class="header"><h1>지역경찰 수당 계산기 V19.1</h1><div id="currentMonthLabel" style="font-weight:900;color:#d32f2f;font-size:1.05rem;margin-top:4px"></div></div>
+ <div class="header"><h1>지역경찰 수당 계산기 V19.2</h1><div id="currentMonthLabel" style="font-weight:900;color:#d32f2f;font-size:1.05rem;margin-top:4px"></div></div>
 
  <div class="settings">
   <div class="item"><label>년도 선택</label><div style="display:flex;gap:2px"><button type="button" class="sb" onclick="bumpYear(-1)">−</button><input id="y" type="number" value="2026" onchange="changeYear()" style="text-align:center;min-width:0"><button type="button" class="sb" onclick="bumpYear(1)">+</button></div></div>
@@ -335,7 +335,6 @@ function setTeam(t){
 }
 function toggleExpand(d){expandedDay=expandedDay===d?null:d;document.querySelectorAll(".day.expanded").forEach(x=>x.classList.remove("expanded"));if(expandedDay)$("box-"+expandedDay)?.classList.add("expanded")}
 function dutyChanged(d){
- const v=["주","야"].includes($("duty-"+d).value)?"10":"0";$("c1-"+d).value=v;$("sv-c1-"+d).textContent=$("c1-"+d).selectedOptions[0].text;
  calc();
  const duty=$("duty-"+d).value;
  $("duty-"+d).style.color=duty==="주"?"#1677ff":(["휴","비"].includes(duty)?"#000000":"var(--red)");
@@ -355,7 +354,7 @@ function updateResource(d){
  calc();saveMonth(false);
 }
 function toggleTemp(d){let k=dateKey(year(),month(),d);if(tempHolidays[k])delete tempHolidays[k];else tempHolidays[k]=true;draw()}
-function bump(k,d,dir){const s=$(`${k}-${d}`),n=s.options.length;let i=s.selectedIndex+dir;i=Math.max(0,Math.min(n-1,i));s.selectedIndex=i;$(`sv-${k}-${d}`).textContent=s.options[i].text;s.onchange()}
+function bump(k,d,dir){const s=$(`${k}-${d}`),n=s.options.length;let i=s.selectedIndex+dir;i=(k==="c1"&&s.selectedIndex===0&&dir===-1)?10:Math.max(0,Math.min(n-1,i));s.selectedIndex=i;$(`sv-${k}-${d}`).textContent=s.options[i].text;s.onchange()}
 function bumpYear(n){$("y").value=year()+n;$("y").dispatchEvent(new Event("change",{bubbles:true}))}
 document.addEventListener("click",e=>{if(expandedDay&&!e.target.closest(".day.expanded")){saveMonth();toggleExpand(expandedDay)}},true);
 const openedDay=new Date().toDateString();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&new Date().toDateString()!==openedDay){saveMonth();location.reload()}});
@@ -387,7 +386,7 @@ function draw(skipSave=false){
   let defaultDuty=P_LIST[idx];
   let saved=savedDay(data,d);
   let duty=saved.duty||defaultDuty;
-  let late=saved.late||"0",early=saved.early||"0",c1=saved.c1v||(saved.c1&&saved.c1!=="0")?saved.c1:(["주","야"].includes(duty)?"10":"0"),res=saved.res||"0",training=saved.training||"0";
+  let late=saved.late||"0",early=saved.early||"0",c1=saved.c1v===1&&saved.c1==="10"?"0":(saved.c1||"0"),res=saved.res||"0",training=saved.training||"0";
   let hname=holidayName(y,m,d),temp=isTemp(y,m,d);
   let box=document.createElement("div");box.id="box-"+d;
   box.className="day"+(dow===0||hname?" sun":"")+(dow===6?" sat":"")+(temp?" temp":"")+(["연","병","특","공"].includes(duty)?" leave":"")+(duty==="교"?" education":"");
@@ -405,7 +404,7 @@ function draw(skipSave=false){
      <select id="late-${d}" onchange="calc()">${selectOptions([["0","지각 0h"],["1","지각 1h"],["2","지각 2h"],["3","지각 3h"],["4","지각 4h"],["5","지각 5h"],["6","지각 6h"],["7","지각 7h"],["8","지각 8h"]],late)}</select>
      <select id="early-${d}" onchange="calc()">${selectOptions([["0","조퇴 0h"],["1","조퇴 1h"],["2","조퇴 2h"],["3","조퇴 3h"],["4","조퇴 4h"],["5","조퇴 5h"],["6","조퇴 6h"],["7","조퇴 7h"],["8","조퇴 8h"]],early)}</select>
     </div>
-    <label>코드1 출동건수</label>
+    <label>코드1 출동건수 (0에서 − 누르면 10회부터 차감)</label>
     <select class="hid" id="c1-${d}" onchange="calc()">${Array.from({length:11},(_,i)=>[String(i),`출동건수 ${i}회`]).map(([v,t])=>`<option value="${v}" ${v===c1?"selected":""}>${t}</option>`).join("")}</select>
     <div class="step"><button type="button" class="sb" onclick="bump('c1',${d},-1)">−</button><b id="sv-c1-${d}"></b><button type="button" class="sb" onclick="bump('c1',${d},1)">+</button><button type="button" class="sb" onclick="bump('c1',${d},-99)">0 초기화</button></div>
     <label class="resource-label">자원근무 선택</label>
@@ -449,7 +448,7 @@ function collectMonth(){
    late:get("late").value,
    early:get("early").value,
    c1:get("c1").value,
-   c1v:1,
+   c1v:2,
    res:get("res").value,
    training:get("training").value
   };
